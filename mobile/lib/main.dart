@@ -18,10 +18,29 @@ final FlutterLocalNotificationsPlugin _notificationsPlugin =
 
 const AndroidNotificationChannel _alertChannel = AndroidNotificationChannel(
   'water_level_alerts',
-  'Water Level Alerts',
-  description: 'Threshold alerts for LOW and HIGH water levels',
+  'Suv Sath Ogohlantirishlari',
+  description: 'Suv sathi past yoki yuqori bo‘lganda ogohlantirish beradi',
   importance: Importance.max,
 );
+
+String _statusLabel(String status) {
+  switch (status) {
+    case 'LOW':
+      return 'PAST';
+    case 'MEDIUM':
+      return 'ME’YOR';
+    case 'HIGH':
+      return 'YUQORI';
+    case 'WAITING':
+      return 'KUTILMOQDA';
+    case 'UNKNOWN':
+      return 'NOMA’LUM';
+    default:
+      return status;
+  }
+}
+
+String _relayStateLabel(bool isOn) => isOn ? 'YOQIQ' : 'O‘CHIQ';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,7 +56,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Automatic Water Level Monitoring',
+      title: 'Avtomatik Suv Sathi Nazorati',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.system,
       theme: _buildTheme(Brightness.light),
@@ -47,29 +66,73 @@ class MyApp extends StatelessWidget {
   }
 
   ThemeData _buildTheme(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
     final scheme = ColorScheme.fromSeed(
       seedColor: const Color(0xFF127C7E),
       brightness: brightness,
     );
 
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: brightness == Brightness.dark
-          ? const Color(0xFF07161B)
-          : const Color(0xFFF3FBFB),
+    final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+
+    return base.copyWith(
+      scaffoldBackgroundColor: Colors.transparent,
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: scheme.onSurface,
         elevation: 0,
         centerTitle: false,
+        scrolledUnderElevation: 0,
+        titleTextStyle: base.textTheme.titleLarge?.copyWith(
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+        ),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
-        color: brightness == Brightness.dark
-            ? const Color(0xFF0F2328)
-            : Colors.white,
+        color: isDark ? const Color(0xCC0F2328) : const Color(0xF7FFFFFF),
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          side: BorderSide(color: scheme.outlineVariant),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          padding: WidgetStatePropertyAll(
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          ),
+          side: WidgetStateProperty.resolveWith(
+            (states) => BorderSide(
+              color: states.contains(WidgetState.selected)
+                  ? scheme.primary
+                  : scheme.outlineVariant,
+            ),
+          ),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          ),
+        ),
+      ),
+      sliderTheme: base.sliderTheme.copyWith(
+        trackHeight: 6,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
       ),
     );
   }
@@ -168,7 +231,7 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
       }
       setState(() {
         _connectionStatus = BrokerConnectionStatus.disconnected;
-        _lastError = 'MQTT connection failed: $error';
+        _lastError = 'MQTT ulanishi muvaffaqiyatsiz: $error';
       });
     } finally {
       if (mounted) {
@@ -183,8 +246,8 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
       setState(() {
         _connectionStatus = BrokerConnectionStatus.disconnected;
         _lastError =
-            'Broker responded with state: '
-            '${_client.connectionStatus?.state.name ?? 'unknown'}';
+            'Broker holati qaytdi: '
+            '${_client.connectionStatus?.state.name ?? 'noma’lum'}';
       });
     }
   }
@@ -232,7 +295,7 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
       try {
         final decoded = jsonDecode(payload);
         if (decoded is! Map) {
-          throw const FormatException('Invalid JSON payload');
+          throw const FormatException('JSON ma’lumot formati noto‘g‘ri');
         }
 
         final reading = WaterReading.fromJson(
@@ -278,7 +341,7 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
         }
 
         setState(() {
-          _lastError = 'JSON parse error: $error';
+          _lastError = 'JSON tahlil xatosi: $error';
         });
       }
     }
@@ -341,7 +404,7 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
       }
 
       setState(() {
-        _lastError = 'Relay control publish failed: $error';
+        _lastError = 'Rele boshqaruv buyrug‘ini yuborib bo‘lmadi: $error';
       });
       return;
     }
@@ -373,6 +436,30 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
     });
   }
 
+  bool get _hasDraftChanges =>
+      _isThresholdDirty || _isManualRelayDirty || _isModeDirty;
+
+  void _resetDraftsToApplied() {
+    setState(() {
+      _draftThreshold = _reading?.threshold ?? _defaultRelayThreshold;
+      _draftManualRelay = _reading?.manualRelay ?? false;
+      _draftMode = _reading?.relayMode ?? RelayControlMode.auto;
+      _isThresholdDirty = false;
+      _isManualRelayDirty = false;
+      _isModeDirty = false;
+      _lastError = null;
+    });
+  }
+
+  Future<void> _retryConnection() async {
+    if (_client.connectionStatus?.state == MqttConnectionState.connected) {
+      _client.disconnect();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+
+    await _connect();
+  }
+
   @override
   void dispose() {
     _isDisposing = true;
@@ -389,99 +476,133 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
     final reading = _reading;
     final percent = reading?.percent ?? 0;
     final status = reading?.status ?? 'WAITING';
-    final relayText = reading?.relay == true ? 'ON' : 'OFF';
+    final relayText = _relayStateLabel(reading?.relay == true);
     final updatedAt = reading?.receivedAt != null
         ? _formatTime(reading!.receivedAt)
         : '--:--:--';
+    final size = MediaQuery.of(context).size;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Automatic Water Level Monitoring')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        titleSpacing: 20,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildHeroCard(theme, percent, status),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                _InfoTile(
-                  icon: Icons.link_rounded,
-                  label: 'MQTT Connection',
-                  value: _connectionStatus.label,
-                  accentColor: _connectionStatus.color,
-                ),
-                _InfoTile(
-                  icon: Icons.power_settings_new_rounded,
-                  label: 'Relay State',
-                  value: relayText,
-                  accentColor: reading?.relay == true
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.primary,
-                ),
-                _InfoTile(
-                  icon: Icons.schedule_rounded,
-                  label: 'Last Updated',
-                  value: updatedAt,
-                  accentColor: theme.colorScheme.secondary,
-                ),
-                _InfoTile(
-                  icon: Icons.waves_rounded,
-                  label: 'Sensor Level',
-                  value: '${reading?.level ?? 0}%',
-                  accentColor: theme.colorScheme.tertiary,
-                ),
-              ],
+            const Text('Avtomatik Suv Sathi Nazorati'),
+            Text(
+              'Suv baki holati va rele boshqaruvi uchun MVP panel',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-            const SizedBox(height: 16),
-            _buildRelayControlCard(
-              theme,
-              _draftMode,
-              _draftThreshold,
-              _draftManualRelay,
+          ],
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: IconButton.filledTonal(
+              tooltip: 'Brokerga qayta ulash',
+              onPressed: _isConnecting
+                  ? null
+                  : () => unawaited(_retryConnection()),
+              icon: _isConnecting
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: theme.colorScheme.primary,
+                      ),
+                    )
+                  : Icon(
+                      _connectionStatus == BrokerConnectionStatus.connected
+                          ? Icons.sync_rounded
+                          : Icons.wifi_find_rounded,
+                    ),
             ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Broker Details', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 12),
-                    _DetailRow(
-                      label: 'Broker',
-                      value: brokerDisplayLabel(_broker, _port),
-                    ),
-                    const SizedBox(height: 8),
-                    _DetailRow(label: 'Telemetry', value: _telemetryTopic),
-                    const SizedBox(height: 8),
-                    _DetailRow(label: 'Control', value: _controlTopic),
-                    const SizedBox(height: 8),
-                    _DetailRow(
-                      label: 'Alert Mode',
-                      value: 'LOW / HIGH threshold notifications',
-                    ),
-                    if (_lastError != null) ...[
-                      const SizedBox(height: 16),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Text(
-                          _lastError!,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onErrorContainer,
-                          ),
-                        ),
+          ),
+        ],
+      ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              theme.brightness == Brightness.dark
+                  ? const Color(0xFF051117)
+                  : const Color(0xFFE6F7F6),
+              theme.brightness == Brightness.dark
+                  ? const Color(0xFF081E23)
+                  : const Color(0xFFF8FCFC),
+            ],
+          ),
+        ),
+        child: Stack(
+          children: [
+            _BackdropGlow(
+              alignment: Alignment.topRight,
+              offset: Offset(size.width * 0.22, -size.width * 0.14),
+              size: size.width * 0.55,
+              color: theme.colorScheme.primary.withValues(alpha: 0.14),
+            ),
+            _BackdropGlow(
+              alignment: Alignment.centerLeft,
+              offset: Offset(-size.width * 0.2, size.height * 0.08),
+              size: size.width * 0.4,
+              color: theme.colorScheme.tertiary.withValues(alpha: 0.12),
+            ),
+            SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                children: [
+                  _buildHeroCard(theme, reading, percent, status, relayText),
+                  const SizedBox(height: 16),
+                  _buildSystemSummaryCard(theme, reading, updatedAt),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      _InfoTile(
+                        icon: Icons.link_rounded,
+                        label: 'MQTT Ulanish',
+                        value: _connectionStatus.label,
+                        accentColor: _connectionStatus.color,
+                      ),
+                      _InfoTile(
+                        icon: Icons.power_settings_new_rounded,
+                        label: 'Rele Holati',
+                        value: relayText,
+                        accentColor: reading?.relay == true
+                            ? theme.colorScheme.error
+                            : theme.colorScheme.primary,
+                      ),
+                      _InfoTile(
+                        icon: Icons.schedule_rounded,
+                        label: 'Oxirgi Yangilanish',
+                        value: updatedAt,
+                        accentColor: theme.colorScheme.secondary,
+                      ),
+                      _InfoTile(
+                        icon: Icons.waves_rounded,
+                        label: 'Sensor Sath',
+                        value: '${reading?.level ?? 0}%',
+                        accentColor: theme.colorScheme.tertiary,
                       ),
                     ],
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildRelayControlCard(
+                    theme,
+                    _draftMode,
+                    _draftThreshold,
+                    _draftManualRelay,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildBrokerDetailsCard(theme),
+                ],
               ),
             ),
           ],
@@ -490,25 +611,97 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
     );
   }
 
-  Widget _buildHeroCard(ThemeData theme, int percent, String status) {
+  Widget _buildHeroCard(
+    ThemeData theme,
+    WaterReading? reading,
+    int percent,
+    String status,
+    String relayText,
+  ) {
     final statusColor = _statusColor(theme.colorScheme, status);
+    final heroTitle = switch (status) {
+      'LOW' => 'Suv sathi xavfsiz oraliqdan past',
+      'HIGH' => 'Suv sathi xavfsiz oraliqdan yuqori',
+      'MEDIUM' => 'Suv sathi me’yorda va barqaror',
+      _ => 'Birinchi telemetriya kutilmoqda',
+    };
+    final heroSubtitle = switch (_connectionStatus) {
+      BrokerConnectionStatus.connected when reading != null =>
+        '$_telemetryTopic topicidan jonli ma’lumot olinmoqda. Rele boshqaruvi shu paneldan ishlaydi.',
+      BrokerConnectionStatus.connected =>
+        'Broker ulangan. Panel tayyor va keyingi ESP32 yangilanishini kutmoqda.',
+      BrokerConnectionStatus.connecting =>
+        'MQTT brokerga ulanmoqda va jonli panel tayyorlanmoqda.',
+      BrokerConnectionStatus.disconnected =>
+        'Hozir aloqa uzilgan. Ilova avtomatik qayta urinadi.',
+    };
 
     return Card(
-      child: Padding(
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              statusColor.withValues(alpha: 0.22),
+              theme.cardTheme.color ?? theme.colorScheme.surface,
+            ],
+          ),
+        ),
         padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Current Water Level', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(
-              'Real-time level from MQTT topic $_telemetryTopic',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Center(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompact = constraints.maxWidth < 680;
+
+            final headline = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    _StatusBadge(
+                      status: _statusLabel(status),
+                      color: statusColor,
+                    ),
+                    _FactChip(
+                      label: 'Rele',
+                      value: relayText,
+                      color: theme.colorScheme.primary,
+                    ),
+                    _FactChip(
+                      label: 'Rejim',
+                      value: _draftMode.displayLabel,
+                      color: theme.colorScheme.secondary,
+                    ),
+                    _FactChip(
+                      label: 'Chegara',
+                      value: '$_draftThreshold%',
+                      color: theme.colorScheme.tertiary,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  heroTitle,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  heroSubtitle,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    height: 1.5,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            );
+
+            final gauge = Center(
               child: TweenAnimationBuilder<double>(
                 tween: Tween<double>(end: percent.toDouble()),
                 duration: const Duration(milliseconds: 700),
@@ -516,15 +709,26 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
                 builder: (context, animatedValue, _) {
                   final value = (animatedValue / 100).clamp(0.0, 1.0);
 
-                  return SizedBox(
-                    width: 240,
-                    height: 240,
+                  return Container(
+                    width: 248,
+                    height: 248,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: theme.colorScheme.surface.withValues(alpha: 0.74),
+                      boxShadow: [
+                        BoxShadow(
+                          color: statusColor.withValues(alpha: 0.18),
+                          blurRadius: 34,
+                          spreadRadius: 4,
+                        ),
+                      ],
+                    ),
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
                         SizedBox(
-                          width: 220,
-                          height: 220,
+                          width: 214,
+                          height: 214,
                           child: CircularProgressIndicator(
                             value: value,
                             strokeWidth: 16,
@@ -541,11 +745,16 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
                             Text(
                               '${animatedValue.round()}%',
                               style: theme.textTheme.displaySmall?.copyWith(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            _StatusBadge(status: status, color: statusColor),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Joriy sath',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
                           ],
                         ),
                       ],
@@ -553,11 +762,192 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
                   );
                 },
               ),
+            );
+
+            if (isCompact) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [headline, const SizedBox(height: 24), gauge],
+              );
+            }
+
+            return Row(
+              children: [
+                Expanded(child: headline),
+                const SizedBox(width: 24),
+                gauge,
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSystemSummaryCard(
+    ThemeData theme,
+    WaterReading? reading,
+    String updatedAt,
+  ) {
+    final insight = _buildInsight(theme, reading);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: insight.color.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Icon(insight.icon, color: insight.color),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        insight.title,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        insight.message,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          height: 1.5,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                _FactChip(
+                  label: 'Yangilandi',
+                  value: updatedAt,
+                  color: theme.colorScheme.secondary,
+                ),
+                _FactChip(
+                  label: 'Boshqaruv rejimi',
+                  value: _draftMode.displayLabel,
+                  color: theme.colorScheme.primary,
+                ),
+                _FactChip(
+                  label: 'Qoralama chegara',
+                  value: '$_draftThreshold%',
+                  color: theme.colorScheme.tertiary,
+                ),
+                _FactChip(
+                  label: 'Qoralama rele',
+                  value: _relayStateLabel(_draftManualRelay),
+                  color: theme.colorScheme.error,
+                ),
+              ],
+            ),
+            if (_connectionStatus != BrokerConnectionStatus.connected ||
+                _hasDraftChanges ||
+                _lastError != null) ...[
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  if (_connectionStatus != BrokerConnectionStatus.connected)
+                    OutlinedButton.icon(
+                      onPressed: _isConnecting
+                          ? null
+                          : () => unawaited(_retryConnection()),
+                      icon: const Icon(Icons.sync_rounded),
+                      label: const Text('Hozir Qayta Ulanish'),
+                    ),
+                  if (_hasDraftChanges)
+                    OutlinedButton.icon(
+                      onPressed: _resetDraftsToApplied,
+                      icon: const Icon(Icons.undo_rounded),
+                      label: const Text('Qoralamani Tiklash'),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  _SystemInsight _buildInsight(ThemeData theme, WaterReading? reading) {
+    if (_connectionStatus == BrokerConnectionStatus.disconnected) {
+      return _SystemInsight(
+        title: 'Broker bilan aloqa uzildi',
+        message:
+            'Panel hozir yangi sensor ma’lumotini qabul qila olmayapti. Qayta ulanishni bosing yoki broker va qurilma online ekanini tekshiring.',
+        icon: Icons.portable_wifi_off_rounded,
+        color: theme.colorScheme.error,
+      );
+    }
+
+    if (_connectionStatus == BrokerConnectionStatus.connecting) {
+      return _SystemInsight(
+        title: 'Jonli brokerga ulanmoqda',
+        message:
+            'Ilova MQTT sessiyani ochmoqda va broker javob berishi bilan telemetriyaga ulanadi.',
+        icon: Icons.sync_rounded,
+        color: const Color(0xFFF0B23F),
+      );
+    }
+
+    if (reading == null) {
+      return _SystemInsight(
+        title: 'Birinchi telemetriya kutilmoqda',
+        message:
+            'Broker ulanishi sog‘lom. ESP32 $_telemetryTopic topiciga keyingi xabarni yuborgach panel to‘ldiriladi.',
+        icon: Icons.hourglass_top_rounded,
+        color: theme.colorScheme.primary,
+      );
+    }
+
+    switch (reading.status) {
+      case 'LOW':
+        return _SystemInsight(
+          title: 'Past suv sathi ogohlantirishi faol',
+          message:
+              'Suv sathi belgilangan ishchi oraliqdan past. Bak bo‘shab qolishidan oldin kirish oqimi yoki to‘ldirish logikasini tekshiring.',
+          icon: Icons.warning_amber_rounded,
+          color: theme.colorScheme.error,
+        );
+      case 'HIGH':
+        return _SystemInsight(
+          title: 'Yuqori suv sathi ogohlantirishi faol',
+          message:
+              'Bakdagi suv sathi yuqori va rele himoyasi yoqilgan. Toshib ketish holatini yoki nasos to‘xtash logikasini tekshiring.',
+          icon: Icons.water_damage_rounded,
+          color: const Color(0xFFF39A3E),
+        );
+      default:
+        return _SystemInsight(
+          title: 'Tizim normal ishlayapti',
+          message:
+              'Suv sathi belgilangan oraliqda va panel qurilmadan yangi telemetriya olayapti.',
+          icon: Icons.verified_rounded,
+          color: const Color(0xFF3BAF75),
+        );
+    }
   }
 
   Widget _buildRelayControlCard(
@@ -567,6 +957,9 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
     bool manualRelay,
   ) {
     final canControl = _connectionStatus == BrokerConnectionStatus.connected;
+    final appliedThreshold = _reading?.threshold ?? _defaultRelayThreshold;
+    final appliedMode = _reading?.relayMode ?? RelayControlMode.auto;
+    final appliedManualRelay = _reading?.manualRelay ?? false;
 
     return Card(
       child: Padding(
@@ -578,10 +971,31 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
               children: [
                 Expanded(
                   child: Text(
-                    'Relay Control',
-                    style: theme.textTheme.titleMedium,
+                    'Rele Boshqaruvi',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
+                if (_hasDraftChanges)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'Qoralama o‘zgarishlar',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.onSecondaryContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                if (_hasDraftChanges) const SizedBox(width: 10),
                 if (_isPublishingControl)
                   SizedBox(
                     width: 18,
@@ -595,22 +1009,44 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
             ),
             const SizedBox(height: 8),
             Text(
-              'AUTO mode relayni tanlangan foizdan past yoki teng bo‘lganda yoqadi. MANUAL mode relayni qo‘lda boshqaradi.',
+              'AVTO rejimda suv sathi tanlangan chegaraga teng yoki undan past bo‘lsa rele yoqiladi. QO‘LDA rejim operatorga to‘liq boshqaruv beradi.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
+            ),
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                _FactChip(
+                  label: 'Amaldagi rejim',
+                  value: appliedMode.displayLabel,
+                  color: theme.colorScheme.primary,
+                ),
+                _FactChip(
+                  label: 'Amaldagi chegara',
+                  value: '$appliedThreshold%',
+                  color: theme.colorScheme.tertiary,
+                ),
+                _FactChip(
+                  label: 'Qo‘lda rele',
+                  value: _relayStateLabel(appliedManualRelay),
+                  color: theme.colorScheme.error,
+                ),
+              ],
             ),
             const SizedBox(height: 20),
             SegmentedButton<RelayControlMode>(
               segments: const [
                 ButtonSegment(
                   value: RelayControlMode.auto,
-                  label: Text('AUTO'),
+                  label: Text('AVTO'),
                   icon: Icon(Icons.tune_rounded),
                 ),
                 ButtonSegment(
                   value: RelayControlMode.manual,
-                  label: Text('MANUAL'),
+                  label: Text('QO‘LDA'),
                   icon: Icon(Icons.touch_app_rounded),
                 ),
               ],
@@ -641,18 +1077,28 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Auto threshold: $_draftThreshold%',
+                    'Avto chegara: $_draftThreshold%',
                     style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Sath $_draftThreshold% yoki undan past bo‘lsa relay ON bo‘ladi.',
+                    'Suv sathi $_draftThreshold% yoki undan past bo‘lsa rele YOQILADI.',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                  if (_isThresholdDirty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'Kutilayotgan chegara: $_draftThreshold% (amaldagi: $appliedThreshold%)',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.secondary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                   Slider(
                     value: _draftThreshold.toDouble(),
                     min: 0,
@@ -666,59 +1112,177 @@ class _WaterLevelDashboardState extends State<WaterLevelDashboard> {
                             setState(() {
                               _draftThreshold = nextThreshold;
                               _isThresholdDirty =
-                                  nextThreshold !=
-                                  (_reading?.threshold ??
-                                      _defaultRelayThreshold);
+                                  nextThreshold != appliedThreshold;
                             });
                           }
                         : null,
                   ),
                   Align(
                     alignment: Alignment.centerRight,
-                    child: FilledButton.icon(
-                      onPressed:
-                          (relayMode == RelayControlMode.auto &&
-                              canControl &&
-                              _isThresholdDirty)
-                          ? () {
-                              unawaited(
-                                _publishRelayControl(
-                                  mode: RelayControlMode.auto,
-                                  threshold: _draftThreshold,
-                                  relay: manualRelay,
-                                ),
-                              );
-                            }
-                          : null,
-                      icon: const Icon(Icons.upload_rounded),
-                      label: const Text('Apply Threshold'),
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        if (_isThresholdDirty)
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              setState(() {
+                                _draftThreshold = appliedThreshold;
+                                _isThresholdDirty = false;
+                              });
+                            },
+                            icon: const Icon(Icons.undo_rounded),
+                            label: const Text('Bekor Qilish'),
+                          ),
+                        FilledButton.icon(
+                          onPressed:
+                              (relayMode == RelayControlMode.auto &&
+                                  canControl &&
+                                  _isThresholdDirty)
+                              ? () {
+                                  unawaited(
+                                    _publishRelayControl(
+                                      mode: RelayControlMode.auto,
+                                      threshold: _draftThreshold,
+                                      relay: manualRelay,
+                                    ),
+                                  );
+                                }
+                              : null,
+                          icon: const Icon(Icons.upload_rounded),
+                          label: const Text('Chegarani Qo‘llash'),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Manual relay'),
-              subtitle: Text(
-                relayMode == RelayControlMode.manual
-                    ? 'Relayni hozir qo‘lda boshqaryapsiz.'
-                    : 'Manual boshqaruv uchun MANUAL mode ni tanlang.',
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: relayMode == RelayControlMode.manual
+                    ? theme.colorScheme.errorContainer.withValues(alpha: 0.48)
+                    : theme.colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.45,
+                      ),
+                borderRadius: BorderRadius.circular(22),
               ),
-              value: manualRelay,
-              onChanged: (relayMode == RelayControlMode.manual && canControl)
-                  ? (value) {
-                      unawaited(
-                        _publishRelayControl(
-                          mode: RelayControlMode.manual,
-                          threshold: threshold,
-                          relay: value,
-                        ),
-                      );
-                    }
-                  : null,
+              child: SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Qo‘lda Rele'),
+                subtitle: Text(
+                  relayMode == RelayControlMode.manual
+                      ? 'Operator boshqaruvi faol. Rele holatini majburan o‘zgartirish uchun switchdan foydalaning.'
+                      : 'Releni to‘g‘ridan to‘g‘ri boshqarish uchun QO‘LDA rejimga o‘ting.',
+                ),
+                value: manualRelay,
+                onChanged: (relayMode == RelayControlMode.manual && canControl)
+                    ? (value) {
+                        unawaited(
+                          _publishRelayControl(
+                            mode: RelayControlMode.manual,
+                            threshold: threshold,
+                            relay: value,
+                          ),
+                        );
+                      }
+                    : null,
+              ),
             ),
+            if (_hasDraftChanges) ...[
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton.icon(
+                  onPressed: _resetDraftsToApplied,
+                  icon: const Icon(Icons.restore_rounded),
+                  label: const Text('Barcha Qoralamani Tiklash'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBrokerDetailsCard(ThemeData theme) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Broker Ma’lumotlari',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _isConnecting
+                      ? null
+                      : () => unawaited(_retryConnection()),
+                  icon: const Icon(Icons.sync_rounded),
+                  label: const Text('Qayta Ulanish'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _DetailRow(
+              label: 'Broker',
+              value: brokerDisplayLabel(_broker, _port),
+            ),
+            const SizedBox(height: 8),
+            _DetailRow(label: 'Telemetriya', value: _telemetryTopic),
+            const SizedBox(height: 8),
+            _DetailRow(label: 'Boshqaruv', value: _controlTopic),
+            const SizedBox(height: 8),
+            _DetailRow(
+              label: 'Bildirishnoma qoidasi',
+              value: 'PAST / YUQORI sath ogohlantirishlari',
+            ),
+            const SizedBox(height: 8),
+            _DetailRow(
+              label: 'Avto qayta ulanish',
+              value: 'Offline bo‘lsa har 5 soniyada',
+            ),
+            if (_lastError != null) ...[
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      color: theme.colorScheme.onErrorContainer,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _lastError!,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -754,11 +1318,11 @@ enum BrokerConnectionStatus {
   String get label {
     switch (this) {
       case BrokerConnectionStatus.connecting:
-        return 'CONNECTING';
+        return 'ULANMOQDA';
       case BrokerConnectionStatus.connected:
-        return 'CONNECTED';
+        return 'ULANGAN';
       case BrokerConnectionStatus.disconnected:
-        return 'DISCONNECTED';
+        return 'UZILGAN';
     }
   }
 
@@ -843,6 +1407,15 @@ enum RelayControlMode {
     }
   }
 
+  String get displayLabel {
+    switch (this) {
+      case RelayControlMode.auto:
+        return 'AVTO';
+      case RelayControlMode.manual:
+        return 'QO‘LDA';
+    }
+  }
+
   static RelayControlMode fromJson(Object? value) {
     final normalized = value?.toString().toUpperCase();
     if (normalized == 'MANUAL') {
@@ -915,8 +1488,104 @@ class NotificationService {
     await _notificationsPlugin.show(
       DateTime.now().millisecondsSinceEpoch.remainder(100000),
       'Suv sathi ogohlantirish',
-      'Sath: ${reading.percent}% | Holat: ${reading.status}',
+      'Sath: ${reading.percent}% | Holat: ${_statusLabel(reading.status)}',
       details,
+    );
+  }
+}
+
+class _SystemInsight {
+  const _SystemInsight({
+    required this.title,
+    required this.message,
+    required this.icon,
+    required this.color,
+  });
+
+  final String title;
+  final String message;
+  final IconData icon;
+  final Color color;
+}
+
+class _BackdropGlow extends StatelessWidget {
+  const _BackdropGlow({
+    required this.alignment,
+    required this.offset,
+    required this.size,
+    required this.color,
+  });
+
+  final Alignment alignment;
+  final Offset offset;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Align(
+        alignment: alignment,
+        child: Transform.translate(
+          offset: offset,
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [color, color.withValues(alpha: 0)],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FactChip extends StatelessWidget {
+  const _FactChip({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
