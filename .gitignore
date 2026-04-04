@@ -1,0 +1,35 @@
+# OS / editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.tmp
+*.log
+
+# VS Code / JetBrains
+.vscode/
+.idea/
+*.iml
+
+# PlatformIO / ESP32
+IoT/.pio/
+IoT/.vscode/.browse.c_cpp.db*
+IoT/.vscode/c_cpp_properties.json
+IoT/.vscode/launch.json
+IoT/.vscode/ipch/
+
+# Flutter / Dart
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.pub/
+mobile/.pub-cache/
+mobile/build/
+mobile/coverage/
+
+# Flutter platform build outputs
+mobile/android/app/debug/
+mobile/android/app/profile/
+mobile/android/app/release/
+mobile/**/Flutter/ephemeral/
+
